@@ -19,12 +19,12 @@
 <meta property="og:site_name" content="Geo Agent">
 <meta property="og:title" content="Geo Agent">
 <meta property="og:description" content="Guess where the street photo was taken. Free GeoGuessr-style game.">
-<meta property="og:image" content="https://polyduckdev.github.io/orbis/icon-512.png">
-<meta property="og:url" content="https://polyduckdev.github.io/orbis/">
+<meta property="og:image" content="https://polyduckdev.github.io/geo-agent/icon-512.png">
+<meta property="og:url" content="https://polyduckdev.github.io/geo-agent/">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Geo Agent">
 <meta name="twitter:description" content="Guess where the street photo was taken. Free GeoGuessr-style game.">
-<meta name="twitter:image" content="https://polyduckdev.github.io/orbis/icon-512.png">
+<meta name="twitter:image" content="https://polyduckdev.github.io/geo-agent/icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=Sora:wght@400;600;800&family=Black+Ops+One&family=Rajdhani:wght@500;600;700&family=UnifrakturMaguntia&family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;800&family=Fraunces:wght@400;600;800&family=Inter:wght@400;600;800&family=Lora:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Exo+2:wght@400;600;800&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -3651,7 +3651,7 @@ const BUNDLED_GOOD = [
   // { id: '123456789', lat: 48.1, lng: 11.5, pano: true, user: '', captured: 0 }
 ];
 // Liked spots from the shared list on GitHub (gute-orte.json). Replace that file to update the list for everyone; no game update needed.
-const GOOD_URL = 'https://raw.githubusercontent.com/polyduckdev/orbis/main/gute-orte.json';
+const GOOD_URL = 'https://raw.githubusercontent.com/polyduckdev/geo-agent/main/gute-orte.json';
 let remoteGood = [];
 // adds liked spots to the pool: the bundled ones, the shared list, and the ones you liked yourself; never the 👎 ones
 function mergeGood(list) {
@@ -4450,7 +4450,7 @@ function playerName(input) {
 // share a result: the system share sheet where there is one, otherwise the text is copied
 const MODE_KEY = { classic: 'modeClassic', blitz: 'modeBlitz', streak: 'modeStreak', speed: 'modeSpeed', nomove: 'modeNoMove' };
 async function shareResult(btn, m, score) {
-  const text = t('shareText', { p: fmtNum(score), m: MODE_KEY[m] ? t(MODE_KEY[m]) : '' }) + ' https://polyduckdev.github.io/orbis/';
+  const text = t('shareText', { p: fmtNum(score), m: MODE_KEY[m] ? t(MODE_KEY[m]) : '' }) + ' https://polyduckdev.github.io/geo-agent/';
   try {
     if (navigator.share) { await navigator.share({ text }); return; }
     await navigator.clipboard.writeText(text);
