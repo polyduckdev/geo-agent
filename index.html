@@ -255,6 +255,9 @@ a{color:var(--acc2)}
 .menuCard{width:min(60rem,100%);max-height:calc(100vh - 2rem);overflow:auto;padding:1.6rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:1.6rem;border-radius:1.6rem}
 .menuSide{display:flex;flex-direction:column;gap:.8rem;min-width:0}
 .brand{display:flex;align-items:center;gap:.6rem}
+.brandLogo{display:none}
+:root[data-accent=ops] .menuSide .brand .logo,:root[data-accent=ops] .menuSide .brand .gameName{display:none}
+:root[data-accent=ops] .menuSide .brand .brandLogo{display:block;width:auto;height:clamp(120px,22vh,210px);max-width:100%;margin:0 auto;filter:drop-shadow(0 0 .8rem rgba(77,255,122,.35))}
 .logo{font-size:2rem;line-height:1;color:var(--acc1)}
 .menuSide .gameName{margin:0}
 .menuProf{display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;padding:.6rem .7rem;border-radius:1rem;background:var(--field);border:1px solid var(--stroke);color:var(--ink);font:inherit;cursor:pointer}
@@ -1204,7 +1207,7 @@ body:has(#start:not(.hidden)) :is(#guessBox,#zoomSide,#hints,#guessRow,#mapWrap,
 <div id="start" class="overlay menuOverlay">
   <div class="card glass menuCard">
     <aside class="menuSide">
-      <div class="brand"><span class="logo" aria-hidden="true">◉</span><h1 class="gameName">Geo Agent</h1></div>
+      <div class="brand"><span class="logo" aria-hidden="true">◉</span><h1 class="gameName">Geo Agent</h1><img class="brandLogo" src="logo-ops.png" alt="Geo Agent" width="475" height="480"></div>
       <button type="button" id="menuProf" class="menuProf hidden"><i class="av" id="mpAv"></i><span class="mpTxt"><b id="mpName"></b><small id="mpLvl"></small><span class="mpBar"><i id="mpBarFill"></i></span><small id="mpStats"></small><span id="mpLoginPill" class="mpPill hidden"></span></span></button>
       <p class="tagline" data-i18n="intro">Drop into a random street. Find where you are.</p>
       <p class="keys" data-i18n="controls">Drag to look around · scroll to zoom · R back to start · M map · H hint · Space guess</p>
@@ -3676,7 +3679,13 @@ const savePool = () => { try { localStorage.setItem(POOL_KEY, JSON.stringify(poo
 function addToPool(items) {
   const have = new Set(pool.map(x => x.id));
   // keep at most 4 per search box, spread out, so the pool doesn't fill up with one street
-  const picks = items.sort(() => Math.random() - 0.5).slice(0, 4);
+  const perUser = {}, picks = [];
+  for (const x of items.sort(() => Math.random() - 0.5)) {
+    const u = (x.creator && x.creator.username) || '';
+    if (picks.length >= 4) break;
+    if (u && (perUser[u] || 0) >= 2) continue;
+    perUser[u] = (perUser[u] || 0) + 1; picks.push(x);
+  }
   for (const x of picks) {
     const id = String(x.id);
     if (have.has(id) || Votes.get(id) === -1) continue;
@@ -3688,15 +3697,20 @@ function addToPool(items) {
   savePool();
 }
 let likedAdded = false;
-function takeFromPool() {
+const recentUsers = [];   // photographers of the last rounds: avoid showing the same street-view author again and again
+// allowRepeat: only as a last resort, when no unseen location can be found at all
+function takeFromPool(allowRepeat = false) {
   if (!likedAdded) { likedAdded = true; try { addLikedSpots(); } catch (e) {} }
   const idx = [];
   const base = (x, i) => (!settings.pano || x.pano) && inRegion(x.lat, x.lng) && !Blocked.has(x.id);
   pool.forEach((x, i) => { if (base(x, i) && isFresh(x) && !seenAgain(x)) idx.push(i); });
-  if (!idx.length) pool.forEach((x, i) => { if (base(x, i) && isFresh(x)) idx.push(i); });   // last resort: a repeat is better than no location
+  if (!idx.length && allowRepeat) pool.forEach((x, i) => { if (base(x, i) && isFresh(x)) idx.push(i); });
   if (!idx.length) return null;
-  const i = idx[Math.floor(Math.random() * idx.length)];
+  const other = idx.filter(i => !recentUsers.includes(pool[i].user));
+  const pick = other.length ? other : idx;
+  const i = pick[Math.floor(Math.random() * pick.length)];
   const spot = pool.splice(i, 1)[0];     // remove it so it doesn't repeat
+  if (spot.user) { recentUsers.push(spot.user); if (recentUsers.length > 6) recentUsers.shift(); }
   savePool();
   return spot;
 }
@@ -3743,7 +3757,9 @@ async function searchOnce(i, allowPhoto, minPano = 4000) {
   const d = (await api(p)).filter(x => x.computed_geometry || x.geometry);
   // Quality filter: 360° images or large photos, nothing rated poorly (removes most phone-pointed-at-the-floor shots)
   // sharp images only: panoramas at least 4000 px wide (3000 when the search is slow), photos at least Full HD
-  let good = d.filter(x => ((x.is_pano ? (x.width || 0) >= minPano : (x.width || 0) >= 1900)) && (x.quality_score == null || x.quality_score >= 0.7) && isLevel(x));
+  // fisheye photos and non-spherical panoramas are hard to read as a place: skipped
+  const camOk = x => x.is_pano ? (!x.camera_type || x.camera_type === 'spherical' || x.camera_type === 'equirectangular') : (!x.camera_type || x.camera_type === 'perspective');
+  let good = d.filter(x => ((x.is_pano ? (x.width || 0) >= minPano : (x.width || 0) >= 1900)) && (x.quality_score == null || x.quality_score >= 0.7) && camOk(x) && isLevel(x));
   const panos = good.filter(x => x.is_pano);
   if (panos.length) addToPool(panos);
   if (!settings.pano && good.length) addToPool(good.filter(x => !x.is_pano));
@@ -3783,7 +3799,7 @@ async function findSpot() {
     const sp = takeFromPool();
     if (sp) return sp;
   }
-  return null;
+  return takeFromPool(true);   // nothing new anywhere: a repeat is better than no location
 }
 
 // The next location is prepared in the background while you play; the pool is topped up when it runs low
